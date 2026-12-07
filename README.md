@@ -1,8 +1,12 @@
 # Vector Lab · Retrieval Engineering
 
-Compare BM25, semantic search and reciprocal rank fusion with optional reranking. Rebuild the index with different chunk settings, inspect the projected embeddings and rerun the twelve-query benchmark. The optional MiniLM mode downloads public model assets and processes text in a browser worker.
+**See how different search methods find different answers to the same question.** Vector Lab lets you compare keyword and meaning-based search, combine their rankings, and inspect how documents cluster in a 3D view.
 
-[Live application](https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/vector-lab.html)
+[Try the live demo](https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/vector-lab.html) and enter a question. Compare keyword, semantic, and hybrid search. Change the chunk size or turn on reranking, then run the twelve-query benchmark to see what changed.
+
+## How it works
+
+Keyword search uses BM25, and hybrid search combines rankings with reciprocal rank fusion. The optional MiniLM mode downloads public model weights and computes embeddings in a browser worker.
 
 ## Run locally
 
