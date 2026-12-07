@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Change chunking and ranking, inspect cosine similarity and compare methods on 12 labeled queries."><title>Vector Lab · Purvaa Parekh</title><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/engineering.css"><script type="module" src="/ai/vector-lab.mjs"></script></head>
+<body class="shell vector-lab"><nav aria-label="Project navigation"><a class="brand" href="https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/"><span>PP</span>Purvaa Parekh</a><div class="links"><a href="https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/#projects">All projects</a><a href="https://github.com/purvaparekh111">GitHub</a></div></nav>
+<main class="section"><header class="heading"><h1>Vector Lab</h1><h2>Retrieval engineering workbench</h2><p>Change chunking and ranking, inspect cosine similarity and compare methods on 12 labeled queries.</p></header>
+<div class="workspace">
+ <div class="panel stack">
+ <h2>Index settings</h2>
+ <label>Embedding model<select id="model"><option value="lsa">Local TF–IDF + latent semantic analysis</option><option value="mini">MiniLM encoder · model download</option></select></label>
+ <label>Chunking<select id="strategy"><option value="window">Word windows</option><option value="sentence">Sentence boundaries</option></select></label>
+ <div class="inline"><label>Words per chunk<input type="number" id="size" min="12" max="100" value="24"></label><label>Overlap words<input type="number" id="overlap" min="0" max="30" value="4"></label></div>
+ <div class="actions"><button id="index">Rebuild index</button><button id="reset">Reset</button></div>
+ <hr class="rule">
+ <form class="stack" id="search-form">
+ <label>Query<input id="query" maxlength="180" required value="How do keyword and vector results get merged?"></label>
+ <div class="inline"><label>Search method<select id="mode"><option value="hybrid">Hybrid · RRF</option><option value="semantic">Semantic</option><option value="keyword">Keyword · BM25</option></select></label><label>Top K<input type="number" id="top" min="1" max="12" value="5" required></label></div>
+ <label class="check"><input type="checkbox" id="rerank"> Rerank top candidates</label>
+ <button type="submit" class="primary">Run retrieval</button>
+ </form><p id="status" role="status"></p>
+ </div>
+ <div class="stack">
+ <section class="panel stack"><div><h2>Embedding space</h2><p class="small">3D PCA projection. Rank is calculated on the full vectors. Drag, use the arrow keys, or use the rotation controls.</p></div>
+ <canvas class="model" id="plot" tabindex="0" role="img" aria-label="Three-dimensional embedding projection"></canvas>
+ <div class="actions"><button id="left">Rotate left</button><button id="right">Rotate right</button><button id="zoom">Toggle zoom</button></div><div id="metadata" class="metric-bar"></div></section>
+ <section class="panel stack"><h2>Ranked passages</h2><div id="hits"></div></section>
+ <section class="panel stack"><h2>Retrieval benchmark</h2><p class="small">Metrics use unique document IDs. Search timing excludes model downloads, embeddings and index construction.</p><button id="benchmark">Compare four ranking configurations</button><div id="bench-out" class="scroll" aria-live="polite"></div><details><summary>View labeled queries</summary><div id="judgments"></div></details></section>
+ </div>
+</div></main>
+<footer><a href="https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/#projects">All engineering projects</a></footer></body></html>
