@@ -49,3 +49,10 @@ test('benchmark computes hand-checked rank metrics and deduplicates passage IDs'
   assert.equal(live.cases, 12);
   assert.ok(live.recall > .75);
 });
+
+test('sentence chunking preserves decimal amounts and their offsets', () => {
+  const text = 'The fee is 4.5 dollars.\nPayment is optional.';
+  const chunks = chunkDocuments([{id:'sample', text}], 24, 4, 'sentence');
+  assert.deepEqual(chunks.map(chunk => chunk.text), ['The fee is 4.5 dollars.', 'Payment is optional.']);
+  for (const chunk of chunks) assert.equal(text.slice(chunk.start, chunk.end), chunk.text);
+});

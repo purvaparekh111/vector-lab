@@ -1,4 +1,4 @@
-import {corpus, judgments} from './corpus.mjs';
+import {corpus, judgments, challengeJudgments} from './corpus.mjs';
 import {benchmark, chunkDocuments, createIndex, project3D} from './retrieval.mjs';
 import {byId as $, element, row} from './ui.mjs';
 import {createPlot} from './plot.mjs';
@@ -9,6 +9,8 @@ let worker;
 let request = 0;
 const cache = new Map();
 const percent = n => (n * 100).toFixed(1) + '%';
+const indexOptions = () => ({model: $('model').value, strategy: $('strategy').value, size: +$('size').value, overlap: +$('overlap').value});
+const indexIsCurrent = () => state && JSON.stringify(state.settings) === JSON.stringify(indexOptions());
 const options = () => ({mode: $('mode').value, k: +$('top').value, rerank: $('rerank').checked});
 
 async function vectors(texts) {
@@ -45,14 +47,15 @@ async function vectors(texts) {
 }
 
 async function exclusive(task) {
-  const controls = [...document.querySelectorAll('#index,#search-form button,#benchmark,#reset')];
+  const controls = [...document.querySelectorAll('#index,#search-form button,#benchmark,#reset,main input,main select')];
+  const before = controls.map(control => control.disabled);
   controls.forEach(control => { control.disabled = true; });
   try { await task(); } catch (error) { $('status').textContent = error.message; }
-  finally { controls.forEach(control => { control.disabled = false; }); }
+  finally { controls.forEach((control, i) => { control.disabled = before[i]; }); updateChunkInputs(); }
 }
 
 async function retrieve() {
-  if (!state) throw Error('Build an index first.');
+  if (!indexIsCurrent()) throw Error('Rebuild the index to apply your changed settings.');
   const query = $('query').value.trim();
   if (!query) throw Error('Enter a query.');
   if (!Number.isInteger(+$('top').value) || +$('top').value < 1 || +$('top').value > 12) throw Error('Choose top K from 1 to 12.');
@@ -78,23 +81,25 @@ async function retrieve() {
 
 async function rebuild() {
   $('bench-out').replaceChildren();
-  const neural = $('model').value === 'mini';
-  const size = +$('size').value;
-  const overlap = +$('overlap').value;
-  const chunks = chunkDocuments(corpus, size, overlap, $('strategy').value);
+  const settings = indexOptions();
+  const neural = settings.model === 'mini';
+  const chunks = settings.strategy === 'sentence' ? chunkDocuments(corpus, 24, 4, 'sentence') :
+    chunkDocuments(corpus, settings.size, settings.overlap);
   $('status').textContent = neural ? 'Loading MiniLM and indexing in the browser. First use downloads model weights.' : 'Fitting the corpus index…';
   const started = performance.now();
   const embeddings = neural ? await vectors(chunks.map(chunk => chunk.title + ' ' + chunk.text)) : undefined;
   const index = createIndex(chunks, 24, embeddings);
   const indexTime = performance.now() - started;
-  state = {index, neural};
+  state = {index, neural, settings};
   await retrieve();
   $('status').textContent += ' · index ' + indexTime.toFixed(1) + ' ms';
 }
 
 async function compareMethods() {
-  if (!state) throw Error('Build an index first.');
-  const vectorsForQueries = state.neural ? await vectors(judgments.map(([query]) => query)) : [];
+  if (!indexIsCurrent()) throw Error('Rebuild the index to apply your changed settings.');
+  $('status').textContent = state.neural ? 'Embedding benchmark queries locally…' : 'Evaluating retrieval methods…';
+  const cases = activeJudgments();
+  const vectorsForQueries = state.neural ? await vectors(cases.map(([query]) => query)) : [];
   const k = options().k;
   if (!Number.isInteger(k) || k < 1 || k > 12) throw Error('Choose top K from 1 to 12.');
   const table = element('table');
@@ -102,14 +107,18 @@ async function compareMethods() {
   const headings = table.createTHead().insertRow();
   headings.append(...labels.map(text => { const cell = element('th', text); cell.scope = 'col'; return cell; }));
   const body = table.createTBody();
+  const failures = element('details');
+  failures.append(element('summary', 'Inspect missed judgments'));
   for (const [label, mode, rerank] of [['Keyword', 'keyword', false], ['Semantic', 'semantic', false], ['Hybrid', 'hybrid', false], ['Hybrid + rerank', 'hybrid', true]]) {
-    const result = benchmark(state.index, judgments, {mode, rerank, k}, vectorsForQueries);
+    const result = benchmark(state.index, cases, {mode, rerank, k}, vectorsForQueries);
+    failures.append(row(label, result.misses.map(({query, missing}) => query + ' · missing ' + missing.join(', ')).join('\n') || 'All judged documents found at this cutoff.'));
     const tr = body.insertRow();
     for (const value of [label, percent(result.recall), result.mrr.toFixed(3), result.ndcg.toFixed(3), result.p95.toFixed(2) + ' ms']) {
       tr.append(element('td', value));
     }
   }
-  $('bench-out').replaceChildren(element('p', judgments.length + ' labeled queries · active index and chunk settings', 'small'), table);
+  $('bench-out').replaceChildren(element('p', cases.length + ' labeled queries · active index and chunk settings', 'small'), table, failures);
+  $('status').textContent = 'Benchmarked ' + cases.length + ' labeled queries.';
 }
 
 $('index').onclick = () => exclusive(rebuild);
@@ -118,14 +127,25 @@ $('benchmark').onclick = () => exclusive(compareMethods);
 $('reset').onclick = () => exclusive(async () => {
   for (const [id, value] of Object.entries({model:'lsa', strategy:'window', size:24, overlap:4, mode:'hybrid', top:5, query:'How do keyword and vector results get merged?'})) $(id).value = value;
   $('rerank').checked = false;
-  $('strategy').onchange();
+  updateChunkInputs();
   await rebuild();
 });
 $('left').onclick = () => plot.turn(-.25);
 $('right').onclick = () => plot.turn(.25);
 $('zoom').onclick = () => plot.zoom();
-$('strategy').onchange = () => {
+function updateChunkInputs() {
   $('size').disabled = $('overlap').disabled = $('strategy').value === 'sentence';
+}
+for (const id of ['model', 'strategy', 'size', 'overlap']) $(id).onchange = () => {
+  updateChunkInputs();
+  $('bench-out').replaceChildren();
+  if (!indexIsCurrent()) $('status').textContent = 'Index settings changed. Rebuild to apply them.';
 };
-for (const [query, ids] of judgments) $('judgments').append(row(query, ids.join(', ')));
+function activeJudgments() { return $('suite').value === 'challenge' ? challengeJudgments : judgments; }
+function showJudgments() {
+  $('judgments').replaceChildren(...activeJudgments().map(([query, ids]) => row(query, ids.join(', '))));
+  $('bench-out').replaceChildren();
+}
+$('suite').onchange = showJudgments;
+showJudgments();
 exclusive(rebuild);

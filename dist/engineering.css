@@ -85,3 +85,11 @@ summary{cursor:pointer;color:var(--accent)}
   .orbit .workspace>aside{grid-column:1;grid-row:1}
   .orbit .workspace>section{grid-column:2;grid-row:1}
 }
+
+.project-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 17px; background: var(--panel); }
+.project-card .project { flex: 1; border: 0; border-radius: 16px 16px 0 0; }
+.project-source { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; margin-inline: 19px; font-size: .875rem; }
+.scroll { overscroll-behavior-inline: contain; }
+.scroll table { font-variant-numeric: tabular-nums; }
+.node { min-height: 40px; transition: border-color .16s, background-color .16s; }
+@media(max-width:360px) { nav { flex-wrap: wrap; padding-block: 8px; } nav .links { gap: 12px; } }

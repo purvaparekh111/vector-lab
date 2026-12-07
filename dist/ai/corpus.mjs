@@ -27,3 +27,23 @@ export const judgments = [
   ['What should a grounded answer do without evidence?', ['ai']],
   ['How long do we have to erase an account?', ['privacy']]
 ];
+
+// Authored separately from the original demo questions. Labels refer to the same policy corpus.
+export const challengeJudgments = [
+  ['Can the store return the money to a different card?', ['refund']],
+  ['How many workdays until a priority parcel arrives?', ['shipping']],
+  ['Who can recover a saved database snapshot?', ['retention']],
+  ['What happens to permissions when an employee leaves?', ['access']],
+  ['Does a retry keep the same document identifier?', ['indexing']],
+  ['Which method blends results from two rank lists?', ['retrieval']],
+  ['How soon must the blameless review happen?', ['incident']],
+  ['Which proof should I attach for hotel reimbursement?', ['hotel']],
+  ['Who checks exceptions before employees are paid?', ['payroll']],
+  ['How are supplier payment discrepancies routed?', ['invoice']],
+  ['How can we catch search quality drops before shipping AI changes?', ['ai']],
+  ['What verification is required before removing account records?', ['privacy']],
+  ['Which rules have a 30-day deadline?', ['refund', 'invoice', 'privacy']],
+  ['Where are access approvals and international travel approvals described?', ['access', 'hotel']],
+  ['What takes five business days?', ['shipping', 'incident']],
+  ['Which documents cover ranking search results and checking answer evidence?', ['retrieval', 'ai']]
+];

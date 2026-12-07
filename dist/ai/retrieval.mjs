@@ -1,3 +1,4 @@
+const sentenceSegmenter = new Intl.Segmenter('en', {granularity: 'sentence'});
 const stop = new Set('a an the are is be was were can could should do does did how for in on at to of by as and or with this that from it its their my i me we you your what which who when where why tell about please'.split(' '));
 export const tokens = text => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(word => !stop.has(word));
 const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
@@ -16,10 +17,12 @@ export function chunkDocuments(documents, size = 48, overlap = 8, strategy = 'wi
   if (!Number.isInteger(size) || size < 12 || !Number.isInteger(overlap) || overlap < 0 || overlap >= size) throw Error('Choose a valid size and overlap smaller than the chunk size.');
   return documents.flatMap(doc => {
     if (strategy === 'sentence') {
-      return [...doc.text.matchAll(/[^.!?\n]+[.!?]*/g)].filter(match => match[0].trim()).map((match, i) => {
-        const text = match[0].trim();
-        const start = match.index + match[0].indexOf(text);
-        return { ...doc, id: doc.id + ':' + i, docId: doc.id, text, start, end: start + text.length };
+      const spans = [...doc.text.matchAll(/[^\n]+/g)].flatMap(line =>
+        [...sentenceSegmenter.segment(line[0])].map(({segment, index}) => ({segment, offset: line.index + index})));
+      return spans.filter(({segment}) => segment.trim()).map(({segment, offset}, i) => {
+        const text = segment.trim();
+        const start = offset + segment.indexOf(text);
+        return {...doc, id: doc.id + ':' + i, docId: doc.id, text, start, end: start + text.length};
       });
     }
     const spans = [...doc.text.matchAll(/\S+/g)];
@@ -88,14 +91,16 @@ export function createIndex(chunks, rank = 24, suppliedVectors) {
   const dimensions = vectors[0]?.length || 0;
 
   function search(query, {mode = 'hybrid', k = 5, rerank = false, queryVector = embed(query), department = 'All'} = {}) {
-    const words = [...new Set(tokens(query))];
+    const sequence = tokens(query);
+    const words = [...new Set(sequence)];
+    const unitQuery = normalize(queryVector);
     const available = rows.flatMap(({chunk, count, length}, i) => {
       if (department !== 'All' && department !== chunk.department) return [];
       const keyword = words.reduce((sum, word) => {
         const f = count.get(word) || 0;
         return sum + idf(word) * f * 2.2 / (f + 1.2 * (.25 + .75 * length / meanLength));
       }, 0);
-      return [{chunk, keyword, similarity: cosine(queryVector, vectors[i]), i}];
+      return [{chunk, keyword, similarity: Math.max(-1, Math.min(1, dot(unitQuery, vectors[i]))), i}];
     });
     const lexical = available.filter(row => row.keyword > 0).sort(byScore('keyword'));
     const semantic = available.filter(row => row.similarity >= (suppliedVectors ? .28 : .08)).sort(byScore('similarity'));
@@ -110,7 +115,6 @@ export function createIndex(chunks, rank = 24, suppliedVectors) {
     }).sort(byScore('score'));
     if (rerank && words.length) {
       const top = hits.splice(0, 20);
-      const sequence = tokens(query);
       const pairs = sequence.slice(1).map((word, i) => sequence[i] + ' ' + word);
       for (const hit of top) {
         const passage = tokens(hit.chunk.text).join(' ');
@@ -127,6 +131,7 @@ export function createIndex(chunks, rank = 24, suppliedVectors) {
 
 export function benchmark(index, judgments, options, queryVectors = []) {
   const timings = [];
+  const misses = [];
   const metrics = {recall: 0, mrr: 0, ndcg: 0};
   for (const [i, [query, labels]] of judgments.entries()) {
     const start = performance.now();
@@ -140,6 +145,8 @@ export function benchmark(index, judgments, options, queryVectors = []) {
     timings.push(performance.now() - start);
     const matches = docs.map(({chunk}) => labels.includes(chunk.docId));
     const first = matches.indexOf(true);
+    const missing = labels.filter(id => !docs.some(({chunk}) => chunk.docId === id));
+    if (missing.length) misses.push({query, missing});
     const ideal = labels.slice(0, options.k).reduce((sum, _, rank) => sum + 1 / Math.log2(rank + 2), 0);
     metrics.recall += matches.filter(Boolean).length / labels.length;
     metrics.mrr += first < 0 ? 0 : 1 / (first + 1);
@@ -147,7 +154,7 @@ export function benchmark(index, judgments, options, queryVectors = []) {
   }
   timings.sort((a, b) => a - b);
   return {...Object.fromEntries(Object.entries(metrics).map(([key, value]) => [key, value / judgments.length])),
-    p95: timings[Math.ceil(.95 * timings.length) - 1], cases: judgments.length};
+    p95: timings[Math.ceil(.95 * timings.length) - 1], cases: judgments.length, misses};
 }
 
 export function project3D(vectors) {
